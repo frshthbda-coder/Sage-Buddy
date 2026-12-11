@@ -19,12 +19,16 @@ jobs:
           cd project
 
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          BT=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-          PLATFORM=$(find "$SDK/platforms" -name android.jar | sort -V | tail -1)
+          BT="$SDK/build-tools/35.0.0"
+          PLATFORM="$SDK/platforms/android-35/android.jar"
 
-          mkdir classes dex out
+          if [ ! -f "$PLATFORM" ] || [ ! -x "$BT/d8" ]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
 
-          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$PLATFORM" -d classes src/Home.java
+          mkdir -p classes dex out
+
+          javac -encoding UTF-8 --release 8 -classpath "$PLATFORM" -d classes src/Home.java
 
           "$BT/d8" --lib "$PLATFORM" --min-api 26 --output dex $(find classes -name '*.class')
 
