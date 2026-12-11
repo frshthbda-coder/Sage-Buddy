@@ -1,0 +1,46 @@
+name: Build Sage Buddy APK
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile and sign APK
+        shell: bash
+        run: |
+          set -euxo pipefail
+          unzip -q "Sage_Buddy_Source (6).zip" -d project
+          cd project
+
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          PLATFORM=$(find "$SDK/platforms" -name android.jar | sort -V | tail -1)
+
+          mkdir classes dex out
+
+          javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$PLATFORM" -d classes src/Home.java
+
+          "$BT/d8" --lib "$PLATFORM" --min-api 26 --output dex $(find classes -name '*.class')
+
+          "$BT/aapt2" link -o unsigned.apk -I "$PLATFORM" --manifest AndroidManifest.xml -A assets
+
+          zip -j unsigned.apk dex/classes.dex
+
+          "$BT/zipalign" -f 4 unsigned.apk aligned.apk
+
+          keytool -genkeypair -keystore build.jks -storepass android -keypass android -alias sagebuddy -dname "CN=Sage Buddy" -keyalg RSA -keysize 2048 -validity 10000
+
+          "$BT/apksigner" sign --ks build.jks --ks-pass pass:android --key-pass pass:android --out out/Sage_Buddy.apk aligned.apk
+
+          "$BT/apksigner" verify --verbose out/Sage_Buddy.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sage_Buddy_APK
+          path: project/out/Sage_Buddy.apk
