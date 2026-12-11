@@ -3,8 +3,7 @@ name: Build Sage Buddy APK
 on: [push, workflow_dispatch]
 
 permissions:
-  contents: read
-
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -48,3 +47,12 @@ jobs:
         with:
           name: Sage_Buddy_APK
           path: project/out/Sage_Buddy.apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            project/out/Sage_Buddy.apk \
+            --title "Sage Buddy" \
+            --notes "Redmi A5 Custom Launcher" \
+            --latest
