@@ -1,7 +1,5 @@
-name: Build Sage Buddy APK
-
+name: Build Sage Buddy 2
 on: [push, workflow_dispatch]
-
 permissions:
   contents: write
 jobs:
@@ -9,50 +7,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Compile and sign APK
         shell: bash
         run: |
           set -euxo pipefail
-          unzip -q "Sage_Buddy_Source (6).zip" -d project
+          unzip -q Sage_Buddy_V2_Source.zip -d project
           cd project
-
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BT="$SDK/build-tools/35.0.0"
           PLATFORM="$SDK/platforms/android-35/android.jar"
-
           if [ ! -f "$PLATFORM" ] || [ ! -x "$BT/d8" ]; then
             sdkmanager "platforms;android-35" "build-tools;35.0.0"
           fi
-
           mkdir -p classes dex out
-
           javac -encoding UTF-8 --release 8 -classpath "$PLATFORM" -d classes src/Home.java
-
           "$BT/d8" --lib "$PLATFORM" --min-api 26 --output dex $(find classes -name '*.class')
-
           "$BT/aapt2" link -o unsigned.apk -I "$PLATFORM" --manifest AndroidManifest.xml -A assets
-
           zip -j unsigned.apk dex/classes.dex
-
           "$BT/zipalign" -f 4 unsigned.apk aligned.apk
-
-          keytool -genkeypair -keystore build.jks -storepass android -keypass android -alias sagebuddy -dname "CN=Sage Buddy" -keyalg RSA -keysize 2048 -validity 10000
-
-          "$BT/apksigner" sign --ks build.jks --ks-pass pass:android --key-pass pass:android --out out/Sage_Buddy.apk aligned.apk
-
-          "$BT/apksigner" verify --verbose out/Sage_Buddy.apk
-
+          keytool -genkeypair -keystore build.jks -storepass android -keypass android -alias sagebuddy -dname "CN=Sage Buddy 2" -keyalg RSA -keysize 2048 -validity 10000
+          "$BT/apksigner" sign --ks build.jks --ks-pass pass:android --key-pass pass:android --out out/Sage_Buddy_V2.apk aligned.apk
+          "$BT/apksigner" verify --verbose out/Sage_Buddy_V2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Sage_Buddy_APK
-          path: project/out/Sage_Buddy.apk
+          name: Sage_Buddy_V2_APK
+          path: project/out/Sage_Buddy_V2.apk
       - name: Publish APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "v1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            project/out/Sage_Buddy.apk \
-            --title "Sage Buddy" \
-            --notes "Redmi A5 Custom Launcher" \
-            --latest
+          gh release create "v2-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" project/out/Sage_Buddy_V2.apk --title "Sage Buddy 2" --notes "Paged home and app drawer" --latest
